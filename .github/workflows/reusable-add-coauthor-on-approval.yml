@@ -1,0 +1,69 @@
+name: Reusable - Add Co-Author On PR Approval
+
+on:
+  workflow_call:
+    inputs:
+      base_ref:
+        description: "Only act on PRs targeting this base branch."
+        required: false
+        type: string
+        default: main
+    secrets:
+      github_token:
+        description: "Token with pull-requests:write (GITHUB_TOKEN is usually sufficient)."
+        required: true
+
+permissions:
+  pull-requests: write
+
+jobs:
+  add-coauthor:
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.base.ref == inputs.base_ref
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add reviewer as co-author in PR body
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.github_token }}
+          script: |
+            const pr = context.payload.pull_request;
+            const reviewer = context.payload.review?.user;
+
+            if (!pr || !reviewer) {
+              core.info("Missing pull_request or reviewer payload; nothing to do.");
+              return;
+            }
+
+            // GitHub may not expose a user's email; use a stable noreply address.
+            const coauthorLine =
+              `Co-authored-by: ${reviewer.login} <${reviewer.id}+${reviewer.login}@users.noreply.github.com>`;
+
+            if ((pr.body || "").includes(coauthorLine)) {
+              core.info("Co-author line already present; skipping.");
+              return;
+            }
+
+            const markerStart = "<!-- co-authors: start -->";
+            const markerEnd = "<!-- co-authors: end -->";
+            const blockRegex = new RegExp(`${markerStart}[\\s\\S]*?${markerEnd}`, "m");
+
+            let body = pr.body || "";
+
+            if (blockRegex.test(body)) {
+              const block = body.match(blockRegex)[0];
+              const lines = block.split("\n");
+              lines.splice(lines.length - 1, 0, coauthorLine);
+              body = body.replace(blockRegex, lines.join("\n"));
+            } else {
+              const sep = body.trim() ? "\n\n" : "";
+              body = `${body}${sep}${markerStart}\n${coauthorLine}\n${markerEnd}`;
+            }
+
+            await github.rest.pulls.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              body,
+            });

@@ -1,0 +1,13 @@
+name: Add Co-Author On PR Approval
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  add-coauthor:
+    uses: ./.github/workflows/reusable-add-coauthor-on-approval.yml
+    with:
+      base_ref: main
+    secrets:
+      github_token: ${{ secrets.GITHUB_TOKEN }}
