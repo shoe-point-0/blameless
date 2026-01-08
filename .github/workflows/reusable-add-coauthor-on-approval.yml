@@ -26,7 +26,7 @@ jobs:
       - name: Add reviewer as co-author in PR body
         uses: actions/github-script@v7
         with:
-          github-token: ${{ secrets.github_token }}
+          github-token: ${{ secrets.ci_token }}
           script: |
             const pr = context.payload.pull_request;
             const reviewer = context.payload.review?.user;
